@@ -218,6 +218,18 @@ function App() {
     setIsTransitioning(false);
   };
 
+  // 結果画面の「New Game」：広告を表示してからマッチ全体をリセット
+  const handleNewGameWithAd = async () => {
+    if (isTransitioning) return;
+    setIsTransitioning(true);
+    try {
+      await showInterstitialAndWait();
+    } finally {
+      handleNewGame();
+      setIsTransitioning(false);
+    }
+  };
+
   // 結果画像を保存・共有する
   const handleSaveResult = () => {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -279,6 +291,7 @@ function App() {
           <button
             className="btn btn-outline-light result-action-button"
             onClick={handleSaveResult}
+            disabled={isTransitioning}
           >
             📷 Save / Share
           </button>
@@ -291,9 +304,10 @@ function App() {
           </button>
           <button
             className="btn btn-outline-secondary result-action-button"
-            onClick={handleNewGame}
+            onClick={handleNewGameWithAd}
+            disabled={isTransitioning}
           >
-            🔄 New Game
+            {isTransitioning ? 'Loading...' : '🔄 New Game'}
           </button>
         </div>
       </div>

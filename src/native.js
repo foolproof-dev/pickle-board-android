@@ -61,10 +61,11 @@ export async function saveAndShareImage(element, fileName) {
         directory: Directory.Cache,
       });
 
+      // 画像ファイルは `files` で渡す（`url` だと共有先によっては画像として扱われない）
       await Share.share({
         title: 'pickle-board Result',
         text: 'Game Result',
-        url: savedFile.uri,
+        files: [savedFile.uri],
         dialogTitle: 'Share game result',
       });
     } else {

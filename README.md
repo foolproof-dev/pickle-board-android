@@ -8,7 +8,7 @@ Web 版（[foolproof-dev/MyTools](https://github.com/foolproof-dev/MyTools) の 
 | アプリ ID（パッケージ名） | `dev.foolproof.pickleboard` |
 | 技術スタック | React 19 (CRA) + Capacitor 8 + AdMob (`@capacitor-community/admob`) |
 | 対応 OS | Android 7.0 (API 24) 以上 |
-| 広告 | ゲーム終了時インタースティシャル ＋ 通常モード下部バナー |
+| 広告 | ゲーム結果画面の「Next Game」「New Game」押下時にインタースティシャル（全画面）のみ |
 
 ---
 
@@ -19,19 +19,25 @@ Web 版（[foolproof-dev/MyTools](https://github.com/foolproof-dev/MyTools) の 
 - スコア読み上げ（英語 "eight three two" 形式）
 - ルール解説モーダル（日本語）
 - **通常モード** と **得点盤モード**（横画面・大型スコア表示）
+- **ゲーム結果画面**：勝者・最終スコア・マッチカウントを表示。「📷 Save / Share」で結果カードを画像化して保存・共有
 - **Android 向け追加機能**
   - 試合中に画面が消灯しない（Keep Awake）
-  - ステータスバーをダークテーマに統一
+  - ステータスバー／ナビゲーションバーと重ならないセーフエリア対応
   - ブラウザのオフライン対策としてフォントを同梱
 
 ## 💰 広告の仕様
 
 | タイミング | 種類 | 備考 |
 |---|---|---|
-| 1 ゲーム終了（Winner 表示の約 1.2 秒後） | インタースティシャル（全画面） | 連続表示を防ぐため **60 秒の間隔ガード**あり。閉じると次の広告を事前読み込み |
-| 通常モード表示中 | アダプティブバナー（画面下部） | 得点盤モードでは自動的に非表示 |
+| 結果画面で **「▶ Next Game」** を押したとき | インタースティシャル（全画面） | 広告を閉じると次のゲームが始まる |
+| 結果画面で **「🔄 New Game」** を押したとき | インタースティシャル（全画面） | 広告を閉じるとマッチ全体がリセットされる |
 
-実装は `src/ads.js` に集約されています。ブラウザで動かしている間は広告処理は何もしません（ネイティブのみ）。
+- プレイ中（POINT 操作中）には広告を出しません
+- 連続表示を防ぐため **60 秒の間隔ガード**あり。閉じると次の広告を事前読み込み
+- 広告が読み込めていない場合・ブラウザ上ではスキップして即座に次へ進みます（ユーザーを待たせない）
+- バナー広告は使用しません（スコア表示の邪魔になるため）
+
+実装は `src/ads.js` に集約されています。
 
 > ⚠️ **現在はすべて Google 公式のテスト用 ID** が設定されています。本番公開前に必ず差し替えてください（後述）。
 
@@ -42,9 +48,9 @@ Web 版（[foolproof-dev/MyTools](https://github.com/foolproof-dev/MyTools) の 
 ```
 pickle-board-android/
 ├── src/
-│   ├── App.js            # スコアボード本体（広告・ネイティブ機能の呼び出しを含む）
-│   ├── ads.js            # AdMob 広告モジュール（ID 設定・表示制御）
-│   ├── native.js         # Keep Awake / StatusBar
+│   ├── App.js            # スコアボード本体・結果画面（広告・ネイティブ機能の呼び出しを含む）
+│   ├── ads.js            # AdMob 広告モジュール（ID 設定・インタースティシャル制御）
+│   ├── native.js         # Keep Awake / StatusBar / 結果画像の保存・共有（html2canvas + Share）
 │   ├── RulesModal.js     # ルール解説モーダル
 │   └── fonts/            # 同梱フォント (Anton / Poppins, OFL)
 ├── public/               # アイコン・manifest・ルール画像
@@ -83,7 +89,7 @@ npm run android:open
 ```
 
 Android Studio が開いたら **▶ Run** でエミュレータ／実機にインストールされます。
-テスト広告（"Test Ad" と表示される）がゲーム終了時と画面下部に出れば成功です。
+1 ゲーム終わらせて結果画面の「▶ Next Game」を押し、テスト広告（"Test Ad" と表示される）が全画面で出れば成功です。
 
 ### npm スクリプト一覧
 
@@ -111,9 +117,7 @@ Android Studio が開いたら **▶ Run** でエミュレータ／実機にイ�
 1. [AdMob](https://admob.google.com/) に Google アカウントで登録
 2. 「アプリ」→「アプリを追加」→ プラットフォーム Android、「ストアに公開済みか」は **いいえ** で登録
 3. **アプリ ID**（`ca-app-pub-XXXX~XXXX` 形式、`~` を含む）を控える
-4. 「広告ユニット」で以下を 2 つ作成し、**広告ユニット ID**（`ca-app-pub-XXXX/XXXX` 形式、`/` を含む）を控える
-   - バナー
-   - インタースティシャル
+4. 「広告ユニット」で **インタースティシャル** を 1 つ作成し、**広告ユニット ID**（`ca-app-pub-XXXX/XXXX` 形式、`/` を含む）を控える
 5. 「お支払い」から受取口座を設定（残高 $100 以上で支払い）
 
 ### 2. 本番 ID の差し替え
@@ -121,7 +125,7 @@ Android Studio が開いたら **▶ Run** でエミュレータ／実機にイ�
 | ファイル | 差し替え箇所 |
 |---|---|
 | `android/app/src/main/res/values/strings.xml` | `admob_app_id` → アプリ ID（`~` 入り） |
-| `src/ads.js` | `PROD_IDS.banner` / `PROD_IDS.interstitial` → 広告ユニット ID（`/` 入り） |
+| `src/ads.js` | `PROD_IDS.interstitial` → 広告ユニット ID（`/` 入り） |
 
 `PROD_IDS` に本番 ID が入り、かつ `npm run build`（production）でビルドされたときのみ本番広告が使われます。
 `npm start` の開発モードでは常にテスト広告です。
@@ -218,7 +222,8 @@ npm run android:release-aab
 | `'GENERATE_SOURCEMAP' は、内部コマンドまたは外部コマンド…` (Windows) | 旧バージョンの `package.json` です。`git pull` して最新にしてください（環境変数は `.env` に移動済み） |
 | `npx cap open android` で Android Studio が開かない | 環境変数 `CAPACITOR_ANDROID_STUDIO_PATH` に Android Studio の実行ファイル（例: `C:\\Program Files\\Android\\Android Studio\\bin\\studio64.exe`）を設定するか、Android Studio から `android/` フォルダを直接開いてください |
 | Gradle daemon が落ちる（メモリ不足） | `android/gradle.properties` の `org.gradle.jvmargs=-Xmx1536m` を環境に合わせて調整 |
-| 広告が表示されない | ネイティブ (Android) でのみ動作します。Logcat で `[ads]` を検索してエラー確認。インタースティシャルは読み込み完了前のゲーム終了ではスキップされ、次回表示されます |
+| 広告が表示されない | ネイティブ (Android) でのみ動作します。Logcat で `[ads]` を検索してエラー確認。読み込み完了前に Next Game を押した場合や前回表示から 60 秒以内はスキップされ、次回表示されます |
+| 共有シートに画像が出ない | `native.js` の `Share.share()` は `files: [uri]` で画像を渡しています。エミュレータでは共有先アプリが少ないため、Google Play 対応イメージの使用か実機での確認を推奨 |
 | Web を変更したのにアプリに反映されない | `npm run android:sync` を実行してからビルド |
 | ルール画像が表示されない | `package.json` の `"homepage": "."` が残っているか確認 |
 
