@@ -32,7 +32,8 @@
     "android:open": "npm run android:sync && npx cap open android",
     "android:run": "npm run android:sync && npx cap run android",
     "android:debug-apk": "npm run android:sync && node scripts/gradlew.js assembleDebug",
-    "android:release-aab": "npm run android:sync && node scripts/gradlew.js bundleRelease"
+    "android:release-aab": "npm run android:sync && node scripts/gradlew.js bundleRelease",
+    "android:keystore": "node scripts/create-keystore.js"
   },
   "eslintConfig": {
     "extends": [

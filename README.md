@@ -83,7 +83,11 @@ pickle-board-android/
 │   └── app/src/main/
 │       ├── AndroidManifest.xml      # AdMob App ID の meta-data
 │       └── res/values/strings.xml   # admob_app_id
-├── docs/privacy-policy.md  # プライバシーポリシー（Play / AdMob で必須）
+├── docs/                 # GitHub Pages（ランディング・プライバシーポリシー）＋リリースチェックリスト
+│   ├── index.html / privacy-policy.html / privacy-policy.md
+│   └── RELEASE_CHECKLIST.md
+├── store-assets/         # Play ストア掲載用（説明文下書き・アイコン 512・フィーチャーグラフィック）
+├── scripts/              # gradlew.js（OS 共通 Gradle 実行）, create-keystore.js（署名鍵作成）
 ├── capacitor.config.ts
 └── package.json
 ```
@@ -127,7 +131,8 @@ Android Studio が開いたら **▶ Run** でエミュレータ／実機にイ�
 | `npm run android:open` | sync → Android Studio を開く |
 | `npm run android:run` | sync → 接続中の端末で実行 |
 | `npm run android:debug-apk` | sync → デバッグ APK 生成（`android/app/build/outputs/apk/debug/`） |
-| `npm run android:release-aab` | sync → リリース AAB 生成（署名設定が必要） |
+| `npm run android:keystore` | リリース署名鍵を対話的に作成（`pickle-board-release.jks` + `android/keystore.properties`） |
+| `npm run android:release-aab` | sync → リリース AAB 生成（`keystore.properties` があれば署名付き） |
 
 すべてのスクリプトは **Windows / macOS / Linux 共通**で動作します（Gradle は `scripts/gradlew.js` が OS に応じて `gradlew.bat` / `./gradlew` を呼び分けます）。ビルド設定の環境変数は `.env` に記載しています。
 
@@ -136,6 +141,8 @@ Android Studio が開いたら **▶ Run** でエミュレータ／実機にイ�
 ---
 
 ## 🚀 公開までのロードマップ
+
+> 手順をチェックリスト化したものが **[docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md)** にあります。初版リリース時はそちらを上から順に進めてください。
 
 ### 1. AdMob アカウントの準備（あなたの作業）
 
@@ -160,51 +167,19 @@ Android Studio が開いたら **▶ Run** でエミュレータ／実機にイ�
 ### 3. 署名鍵（keystore）の作成
 
 ```bash
-keytool -genkey -v -keystore pickle-board-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias pickle-board
+npm run android:keystore
 ```
 
-- `pickle-board-release.jks` と各パスワードは **絶対に紛失・公開しない**（紛失するとアプリの更新ができなくなります）
-- `.gitignore` で `*.jks` / `keystore.properties` は除外済みです
+対話形式でパスワードを入力すると、以下が生成されます（どちらも Git 管理外）。
 
-`android/keystore.properties` を作成:
+| ファイル | 内容 |
+|---|---|
+| `pickle-board-release.jks` | 署名鍵本体（リポジトリ直下） |
+| `android/keystore.properties` | パスワード等の設定。`android/app/build.gradle` が自動で読み込み、`release` ビルドに署名します |
 
-```properties
-storeFile=/absolute/path/to/pickle-board-release.jks
-storePassword=********
-keyAlias=pickle-board
-keyPassword=********
-```
-
-`android/app/build.gradle` の `android { }` 内に署名設定を追加:
-
-```groovy
-def keystorePropertiesFile = rootProject.file("keystore.properties")
-def keystoreProperties = new Properties()
-if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-}
-
-android {
-    // ...既存の設定...
-    signingConfigs {
-        release {
-            if (keystorePropertiesFile.exists()) {
-                storeFile file(keystoreProperties['storeFile'])
-                storePassword keystoreProperties['storePassword']
-                keyAlias keystoreProperties['keyAlias']
-                keyPassword keystoreProperties['keyPassword']
-            }
-        }
-    }
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-        }
-    }
-}
-```
+- `pickle-board-release.jks` と各パスワードは **絶対に紛失・公開しない**（紛失するとアプリの更新ができなくなります）。複数箇所にバックアップを
+- 手動で設定したい場合は `android/keystore.properties.example` をコピーして編集してください
+- `keystore.properties` が無い環境では署名なしでビルドされます（debug ビルドや CI では問題ありません）
 
 ### 4. リリース AAB のビルド
 
@@ -217,17 +192,24 @@ npm run android:release-aab
 
 ### 5. プライバシーポリシーの公開
 
-`docs/privacy-policy.md` を公開 URL にする必要があります（Play Console・AdMob の両方で要求されます）。
-最も簡単なのは GitHub Pages:
+`docs/` に GitHub Pages 用のサイト（ランディングページ＋プライバシーポリシー HTML）を用意してあります。
 
-1. GitHub リポジトリ → Settings → Pages → Source を `main` / `/docs` に設定
-2. `https://foolproof-dev.github.io/pickle-board-android/privacy-policy` で公開されます
+1. GitHub リポジトリ → Settings → Pages → Source: `Deploy from a branch` → `main` / `/docs` → Save
+2. 数分後に以下で公開されます
+   - ランディング: `https://foolproof-dev.github.io/pickle-board-android/`
+   - プライバシーポリシー: `https://foolproof-dev.github.io/pickle-board-android/privacy-policy.html`
+
+文面を変更するときは `docs/privacy-policy.md` を編集し、`docs/privacy-policy.html` にも反映してください。
 
 ### 6. Google Play Console への登録
 
 1. [Google Play Console](https://play.google.com/console/) にデベロッパー登録（**$25、初回のみ**、本人確認あり）
 2. 「アプリを作成」→ アプリ名 `pickle-board`、無料、アプリ
-3. **ストアの掲載情報**：説明文、アイコン 512×512（`picture/512×512.png`）、フィーチャーグラフィック 1024×500、スクリーンショット（スマホ 2 枚以上）
+3. **ストアの掲載情報**：`store-assets/` に下書きと素材があります
+   - 説明文（日英）: `store-assets/store-listing.md`
+   - アイコン 512×512: `store-assets/play-store-icon-512.png`
+   - フィーチャーグラフィック 1024×500: `store-assets/feature-graphic-1024x500.png`
+   - スクリーンショット（スマホ 2 枚以上）: エミュレータで撮影（撮り方は store-listing.md 参照）
 4. **アプリのコンテンツ**：プライバシーポリシー URL、コンテンツレーティング、対象年齢、データセーフティ
    - **広告なしリリース時**（`REACT_APP_ADS_ENABLED=false`）：広告「いいえ」、データセーフティは「データを収集しない」
    - **広告ありに切り替えるとき**：広告 **「はい、広告を含む」**、データセーフティに AdMob による広告 ID・おおよその位置情報の収集を申告
