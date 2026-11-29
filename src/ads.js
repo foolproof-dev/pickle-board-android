@@ -5,7 +5,14 @@
  *
  * ネイティブ (Android) 上でのみ動作し、ブラウザ上では何もしません。
  *
- * ■ 本番公開前にやること
+ * ■ 広告の ON / OFF スイッチ
+ *   .env の REACT_APP_ADS_ENABLED で切り替えます。
+ *     REACT_APP_ADS_ENABLED=false  → 広告なし（SDK 初期化も表示もしない。リリース初期はこちら）
+ *     REACT_APP_ADS_ENABLED=true   → 広告あり（収益化開始時にこちらへ変更して再ビルド）
+ *   App.js 側の呼び出し（Next Game → 広告待ち → 次ゲーム）はそのままで、
+ *   OFF のときはこのモジュールの入口で即座に素通りします。
+ *
+ * ■ 本番公開（広告あり）前にやること
  *   1. AdMob コンソールでアプリと広告ユニット（インタースティシャル）を作成
  *   2. 下記 PROD_IDS を本番の広告ユニット ID に差し替え
  *   3. android/app/src/main/res/values/strings.xml の admob_app_id を本番アプリ ID に差し替え
@@ -33,6 +40,9 @@ const isProdIdsConfigured = !PROD_IDS.interstitial.includes('XXXX');
 const USE_TEST_ADS = process.env.NODE_ENV !== 'production' || !isProdIdsConfigured;
 const IDS = USE_TEST_ADS ? TEST_IDS : PROD_IDS;
 
+// 広告のマスタースイッチ（.env の REACT_APP_ADS_ENABLED。明示的に 'true' のときだけ有効）
+export const ADS_ENABLED = String(process.env.REACT_APP_ADS_ENABLED).toLowerCase() === 'true';
+
 // インタースティシャルの表示間隔（ミリ秒）。短時間に連続表示しないためのガード
 const MIN_INTERSTITIAL_INTERVAL_MS = 60 * 1000;
 
@@ -46,6 +56,10 @@ const log = (...args) => console.log('[ads]', ...args);
 
 /** AdMob SDK を初期化し、最初のインタースティシャルを事前読み込みする */
 export async function initAds() {
+  if (!ADS_ENABLED) {
+    log('ads disabled (REACT_APP_ADS_ENABLED is not true) - skipping init');
+    return;
+  }
   if (!isNative || initialized) return;
   try {
     await AdMob.initialize({
@@ -99,6 +113,8 @@ export async function prepareInterstitial() {
  * @returns {Promise<boolean>} 表示できたか
  */
 export function showInterstitialAndWait() {
+  // 広告 OFF 時は何もせず即座に次の処理へ（呼び出し側のフローはそのまま）
+  if (!ADS_ENABLED) return Promise.resolve(false);
   if (!isNative || !initialized) return Promise.resolve(false);
   const now = Date.now();
   if (now - lastInterstitialShownAt < MIN_INTERSTITIAL_INTERVAL_MS) {
@@ -147,4 +163,4 @@ export function showInterstitialAndWait() {
   });
 }
 
-export const adsInfo = { isNative, useTestAds: USE_TEST_ADS };
+export const adsInfo = { isNative, useTestAds: USE_TEST_ADS, adsEnabled: ADS_ENABLED };
